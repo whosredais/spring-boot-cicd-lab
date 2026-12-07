@@ -1,0 +1,11 @@
+target/
+.git/
+.github/
+.mvn/
+mvnw*
+reports/
+scripts/
+README.md
+LAB-RESULTATS.json
+*.zip
+.env*

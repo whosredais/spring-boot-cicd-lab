@@ -1,0 +1,187 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Java 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+      - name: Compile, test, package and generate coverage
+        run: mvn -B -ntp clean verify
+      - name: Upload test reports even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-reports-${{ github.run_attempt }}
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/
+      - name: Transfer compiled classes and coverage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: maven-build-${{ github.run_attempt }}
+          path: target/
+          retention-days: 7
+
+  sonarqube:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      sonarqube:
+        image: sonarqube:26.12.0.136340-community@sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6
+        env:
+          SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: 'true'
+        ports:
+          - 9000:9000
+        options: --memory=3g
+    env:
+      SONAR_HOST_URL: http://localhost:9000
+    steps:
+      - name: Checkout code and full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up scanner JDK 21 (application targets Java 17)
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+      - name: Download compiled classes and JaCoCo report
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: maven-build-${{ github.run_attempt }}
+          path: target
+      - name: Initialize isolated SonarQube and project-scoped token
+        id: bootstrap
+        run: python3 scripts/sonar_lab.py bootstrap --state "$RUNNER_TEMP/sonar-state.json" --github
+      - name: Scan once and wait for the Quality Gate
+        id: analyze
+        # Analyse d'un instantané sur une instance neuve, sans décoration native de PR.
+        env:
+          GITHUB_ACTIONS: 'false'
+        run: python3 scripts/analyze_ci.py
+      - name: Collect SonarQube metrics and Quality Gate
+        if: always() && steps.bootstrap.outcome == 'success' && steps.analyze.outcome != 'skipped'
+        run: python3 scripts/sonar_lab.py collect --state "$RUNNER_TEMP/sonar-state.json"
+      - name: Upload quality evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sonarqube-evidence-${{ github.run_attempt }}
+          path: |
+            reports/
+            target/sonar/report-task.txt
+            target/site/jacoco/jacoco.xml
+
+  docker-build:
+    needs: [build, sonarqube]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build image without registry credentials
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Test HTTP endpoint in the built container
+        run: python3 scripts/smoke.py "$IMAGE:$GITHUB_SHA"
+      - name: Export the tested image for the next job
+        run: |
+          mkdir -p image-transfer
+          docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{.Id}}' > image-transfer/image-id.txt
+          docker save "$IMAGE:latest" "$IMAGE:$GITHUB_SHA" -o image-transfer/image.tar
+      - name: Upload exact tested image
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: docker-image-${{ github.run_attempt }}
+          path: image-transfer/
+          retention-days: 2
+          compression-level: 0
+      - name: Upload container smoke result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: container-test-${{ github.run_attempt }}
+          path: reports/
+
+  push:
+    needs: docker-build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download exact tested image
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: docker-image-${{ github.run_attempt }}
+          path: image-transfer
+      - name: Load and verify image identity
+        run: |
+          docker load -i image-transfer/image.tar
+          test "$(docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{.Id}}')" = "$(cat image-transfer/image-id.txt)"
+      - name: Authenticate to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the validated image with immutable commit tag
+        run: |
+          mkdir -p reports
+          docker push "$IMAGE:$GITHUB_SHA" | tee reports/push-sha.log
+          docker push "$IMAGE:latest" | tee reports/push-latest.log
+      - name: Verify registry manifest and pull the published image
+        run: |
+          docker manifest inspect "$IMAGE:$GITHUB_SHA" > reports/registry-manifest.json
+          docker image rm "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+          docker pull "$IMAGE:$GITHUB_SHA" | tee reports/pull.log
+          test "$(docker image inspect "$IMAGE:$GITHUB_SHA" --format '{{.Id}}')" = "$(cat image-transfer/image-id.txt)"
+          docker image inspect "$IMAGE:$GITHUB_SHA" > reports/published-image.json
+          printf 'Image publiée et relue : `%s:%s`\n' "$IMAGE" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload registry publication evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: registry-evidence-${{ github.run_attempt }}
+          path: reports/
