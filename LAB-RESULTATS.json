@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-07",
+  "repository": "https://github.com/whosredais/spring-boot-cicd-lab",
+  "sourceCommit": "2ab48b6f054a204ae2ada4e58b7d63d24196cc96",
+  "tests": {
+    "count": 4,
+    "failures": 0,
+    "errors": 0
+  },
+  "qualityGate": {
+    "threshold": "coverage >= 80%",
+    "bad": {
+      "status": "ERROR",
+      "conditions": [
+        {
+          "status": "ERROR",
+          "metricKey": "coverage",
+          "comparator": "LT",
+          "errorThreshold": "80",
+          "actualValue": "10.0"
+        }
+      ],
+      "ignoredConditions": false,
+      "caycStatus": "over-compliant"
+    },
+    "good": {
+      "status": "OK",
+      "conditions": [
+        {
+          "status": "OK",
+          "metricKey": "coverage",
+          "comparator": "LT",
+          "errorThreshold": "80",
+          "actualValue": "100.0"
+        }
+      ],
+      "ignoredConditions": false,
+      "caycStatus": "over-compliant"
+    }
+  },
+  "sonarqubeMetrics": {
+    "bad": {
+      "coverage": "10.0",
+      "alert_status": "ERROR",
+      "bugs": "0",
+      "code_smells": "1",
+      "duplicated_lines_density": "0.0",
+      "ncloc": "40",
+      "vulnerabilities": "0",
+      "line_coverage": "14.3",
+      "security_hotspots": "0",
+      "sqale_index": "5"
+    },
+    "good": {
+      "coverage": "100.0",
+      "alert_status": "OK",
+      "bugs": "0",
+      "code_smells": "0",
+      "duplicated_lines_density": "0.0",
+      "ncloc": "19",
+      "vulnerabilities": "0",
+      "line_coverage": "100.0",
+      "security_hotspots": "0",
+      "sqale_index": "0"
+    }
+  },
+  "coverageScope": "Code applicatif hors DemoApplication.java (simple lanceur Spring ; analyse statique maintenue).",
+  "sonarqubeMode": "Instance Community temporaire sur le runner, rapports conservés ; aucune décoration native de PR.",
+  "registry": {
+    "image": "ghcr.io/whosredais/spring-boot-cicd-lab",
+    "tags": [
+      "latest",
+      "2ab48b6f054a204ae2ada4e58b7d63d24196cc96"
+    ],
+    "dockerInspectId": "sha256:853ef89ab91262b72f1977de65a6892aefc52cd496847c574ced1b2c34731fae",
+    "configDigest": "sha256:d92f708ed83253a1b59f02cd0659a8247262b7075a0667c151ed15fa131b3eee",
+    "repoDigests": [
+      "ghcr.io/whosredais/spring-boot-cicd-lab@sha256:853ef89ab91262b72f1977de65a6892aefc52cd496847c574ced1b2c34731fae"
+    ],
+    "publicationThenPullVerified": true,
+    "authentication": "GITHUB_TOKEN temporaire ; packages:write uniquement dans push",
+    "visibility": "Publication authentifiée vérifiée ; visibilité publique non modifiée."
+  },
+  "containerSmoke": {
+    "image": "ghcr.io/whosredais/spring-boot-cicd-lab:2ab48b6f054a204ae2ada4e58b7d63d24196cc96",
+    "httpStatus": 200,
+    "body": "Hello from Spring Boot!"
+  },
+  "scenarios": [
+    {
+      "scenario": "tests volontairement en echec",
+      "commit": "2d04da3d50e866cffb0aa423bd8a00774dd5c8cf",
+      "runId": 47913662129,
+      "url": "https://github.com/whosredais/spring-boot-cicd-lab/actions/runs/47913662129",
+      "jobs": [
+        {
+          "name": "build",
+          "id": 146957568684,
+          "conclusion": "failure",
+          "status": "completed"
+        },
+        {
+          "name": "sonarqube",
+          "id": 146957893657,
+          "conclusion": "skipped",
+          "status": "completed"
+        },
+        {
+          "name": "docker-build",
+          "id": 146957893772,
+          "conclusion": "skipped",
+          "status": "completed"
+        },
+        {
+          "name": "push",
+          "id": 146957894441,
+          "conclusion": "skipped",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "scenario": "Quality Gate volontairement en echec",
+      "commit": "48de84c858441b671c79b1005dbce88353940fdc",
+      "runId": 47913846710,
+      "url": "https://github.com/whosredais/spring-boot-cicd-lab/actions/runs/47913846710",
+      "jobs": [
+        {
+          "name": "build",
+          "id": 146958235241,
+          "conclusion": "success",
+          "status": "completed"
+        },
+        {
+          "name": "sonarqube",
+          "id": 146958637832,
+          "conclusion": "failure",
+          "status": "completed"
+        },
+        {
+          "name": "docker-build",
+          "id": 146959677054,
+          "conclusion": "skipped",
+          "status": "completed"
+        },
+        {
+          "name": "push",
+          "id": 146959678687,
+          "conclusion": "skipped",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "scenario": "succes complet",
+      "commit": "2ab48b6f054a204ae2ada4e58b7d63d24196cc96",
+      "runId": 47914367923,
+      "url": "https://github.com/whosredais/spring-boot-cicd-lab/actions/runs/47914367923",
+      "jobs": [
+        {
+          "name": "build",
+          "id": 146960108099,
+          "conclusion": "success",
+          "status": "completed"
+        },
+        {
+          "name": "sonarqube",
+          "id": 146960392354,
+          "conclusion": "success",
+          "status": "completed"
+        },
+        {
+          "name": "docker-build",
+          "id": 146961658594,
+          "conclusion": "success",
+          "status": "completed"
+        },
+        {
+          "name": "push",
+          "id": 146962495805,
+          "conclusion": "success",
+          "status": "completed"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Publication dans un registre, sans déploiement de serveur.",
+    "Aucune protection de branche GitHub configurée.",
+    "Analyse SonarQube éphémère ; secrets externes non configurés dans ce nouveau dépôt."
+  ]
+}

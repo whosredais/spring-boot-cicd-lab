@@ -9,7 +9,7 @@ build (compilation + tests + couverture)
       → push (publication GHCR + relecture et contrôle d'identité)
 ```
 
-Le pipeline est dans [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml). Les scénarios exécutés et leurs liens seront recensés dans `LAB-RESULTATS.json` après validation. Un échec des tests ou du Quality Gate bloque la construction et la publication.
+Le pipeline est dans [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml). Les scénarios exécutés et leurs liens sont recensés dans [LAB-RESULTATS.json](LAB-RESULTATS.json). Un échec des tests ou du Quality Gate bloque la construction et la publication.
 
 ## Application et tests
 
@@ -107,3 +107,22 @@ L'image finale contient le JRE et le JAR, s'exécute avec l'utilisateur non-root
 La publication dans un registre produit une image déployable ; ce lab ne déploie pas de serveur de production.
 
 Références : [SonarScanner for Maven](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/scanners/sonarscanner-for-maven), [partage d'une image entre jobs](https://docs.docker.com/build/ci/github-actions/share-image-jobs/), [publication d'images avec GitHub Actions](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images).
+
+## Résultats vérifiés le 7 décembre 2026
+
+| Scénario | build | sonarqube | docker-build | push |
+| --- | --- | --- | --- | --- |
+| [Test volontairement faux](https://github.com/whosredais/spring-boot-cicd-lab/actions/runs/47913662129) | failure | skipped | skipped | skipped |
+| [Qualité insuffisante](https://github.com/whosredais/spring-boot-cicd-lab/actions/runs/47913846710) | success | failure | skipped | skipped |
+| [Code corrigé et publication](https://github.com/whosredais/spring-boot-cicd-lab/actions/runs/47914367923) | success | success | success | success |
+
+Quatre tests réussis dans le scénario final. Couverture SonarQube : **100.0 %**, contre **10.0 %** dans le scénario rouge. Le contrôleur est couvert ; le lanceur Spring est exclu uniquement de la mesure de couverture, comme expliqué ci-dessus.
+
+Image publiée, manifeste distant vérifié et image retéléchargée avec contrôle de son identité :
+
+```text
+ghcr.io/whosredais/spring-boot-cicd-lab:2ab48b6f054a204ae2ada4e58b7d63d24196cc96
+ghcr.io/whosredais/spring-boot-cicd-lab@sha256:853ef89ab91262b72f1977de65a6892aefc52cd496847c574ced1b2c34731fae
+```
+
+Le commit d’application testé est `2ab48b6f054a204ae2ada4e58b7d63d24196cc96`. L’éventuel commit documentaire suivant ne modifie pas l’application ni le workflow. Les exécutions rouges sont les deux exercices volontaires du lab, désormais corrigés sur `main`.
